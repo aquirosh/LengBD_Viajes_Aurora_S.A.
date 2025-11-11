@@ -1,0 +1,311 @@
+-- =============================================
+-- SCRIPT DE BASE DE DATOS - VIAJES AURORA S.A.
+-- =============================================
+
+-- =============================================
+
+-- Eliminar tablas si existen 
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE reservas_detalles CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE reservas CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE paquetes_servicios CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE servicios CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE destinos CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE paquetes CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE clientes CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE empleados CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE proveedores CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE categorias CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+-- =============================================
+-- CREACIÓN DE TABLAS
+-- =============================================
+
+-- Tabla 1: Categorías de paquetes
+CREATE TABLE categorias (
+    categoria_id NUMBER PRIMARY KEY,
+    nombre VARCHAR2(100) NOT NULL,
+    descripcion VARCHAR2(500),
+    estado VARCHAR2(20) DEFAULT 'ACTIVO'
+);
+
+-- Tabla 2: Proveedores (hoteles, aerolíneas, etc.)
+CREATE TABLE proveedores (
+    proveedor_id NUMBER PRIMARY KEY,
+    nombre VARCHAR2(200) NOT NULL,
+    tipo VARCHAR2(50) NOT NULL, -- HOTEL, AEROLINEA, TOUR, TRANSPORTE
+    contacto VARCHAR2(100),
+    telefono VARCHAR2(20),
+    email VARCHAR2(100),
+    pais VARCHAR2(50)
+);
+
+-- Tabla 3: Empleados
+CREATE TABLE empleados (
+    empleado_id NUMBER PRIMARY KEY,
+    nombre VARCHAR2(100) NOT NULL,
+    apellido VARCHAR2(100) NOT NULL,
+    puesto VARCHAR2(50),
+    email VARCHAR2(100),
+    telefono VARCHAR2(20),
+    fecha_contratacion DATE
+);
+
+-- Tabla 4: Clientes
+CREATE TABLE clientes (
+    cliente_id NUMBER PRIMARY KEY,
+    nombre VARCHAR2(100) NOT NULL,
+    apellido VARCHAR2(100) NOT NULL,
+    email VARCHAR2(100) UNIQUE NOT NULL,
+    telefono VARCHAR2(20),
+    fecha_nacimiento DATE,
+    pais VARCHAR2(50),
+    fecha_registro DATE DEFAULT SYSDATE
+);
+
+-- Tabla 5: Destinos turísticos
+CREATE TABLE destinos (
+    destino_id NUMBER PRIMARY KEY,
+    nombre VARCHAR2(100) NOT NULL,
+    pais VARCHAR2(50) NOT NULL,
+    descripcion CLOB,
+    clima VARCHAR2(50),
+    mejor_epoca VARCHAR2(100),
+    imagen_url VARCHAR2(500)
+);
+
+-- Tabla 6: Paquetes turísticos
+CREATE TABLE paquetes (
+    paquete_id NUMBER PRIMARY KEY,
+    nombre VARCHAR2(200) NOT NULL,
+    descripcion CLOB,
+    precio_adulto NUMBER(10,2) NOT NULL,
+    precio_nino NUMBER(10,2),
+    duracion_dias NUMBER,
+    categoria_id NUMBER,
+    destino_id NUMBER,
+    destacado NUMBER(1) DEFAULT 0,
+    estado VARCHAR2(20) DEFAULT 'DISPONIBLE',
+    fecha_creacion DATE DEFAULT SYSDATE,
+    CONSTRAINT fk_paquete_categoria FOREIGN KEY (categoria_id) REFERENCES categorias(categoria_id),
+    CONSTRAINT fk_paquete_destino FOREIGN KEY (destino_id) REFERENCES destinos(destino_id)
+);
+
+-- Tabla 7: Servicios incluidos
+CREATE TABLE servicios (
+    servicio_id NUMBER PRIMARY KEY,
+    nombre VARCHAR2(100) NOT NULL,
+    tipo VARCHAR2(50), -- ALOJAMIENTO, TRANSPORTE, ALIMENTACION, TOUR, SEGURO
+    descripcion VARCHAR2(500)
+);
+
+-- Tabla 8: Relación paquetes-servicios
+CREATE TABLE paquetes_servicios (
+    paquete_id NUMBER,
+    servicio_id NUMBER,
+    proveedor_id NUMBER,
+    detalles VARCHAR2(500),
+    PRIMARY KEY (paquete_id, servicio_id),
+    CONSTRAINT fk_ps_paquete FOREIGN KEY (paquete_id) REFERENCES paquetes(paquete_id),
+    CONSTRAINT fk_ps_servicio FOREIGN KEY (servicio_id) REFERENCES servicios(servicio_id),
+    CONSTRAINT fk_ps_proveedor FOREIGN KEY (proveedor_id) REFERENCES proveedores(proveedor_id)
+);
+
+-- Tabla 9: Reservas
+CREATE TABLE reservas (
+    reserva_id NUMBER PRIMARY KEY,
+    cliente_id NUMBER NOT NULL,
+    paquete_id NUMBER NOT NULL,
+    empleado_id NUMBER,
+    fecha_reserva DATE DEFAULT SYSDATE,
+    fecha_viaje DATE NOT NULL,
+    cantidad_adultos NUMBER DEFAULT 1,
+    cantidad_ninos NUMBER DEFAULT 0,
+    total NUMBER(10,2) NOT NULL,
+    estado VARCHAR2(20) DEFAULT 'PENDIENTE',
+    metodo_pago VARCHAR2(50),
+    CONSTRAINT fk_reserva_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(cliente_id),
+    CONSTRAINT fk_reserva_paquete FOREIGN KEY (paquete_id) REFERENCES paquetes(paquete_id),
+    CONSTRAINT fk_reserva_empleado FOREIGN KEY (empleado_id) REFERENCES empleados(empleado_id)
+);
+
+-- Tabla 10: Detalles de reservas (pasajeros adicionales)
+CREATE TABLE reservas_detalles (
+    detalle_id NUMBER PRIMARY KEY,
+    reserva_id NUMBER,
+    nombre_pasajero VARCHAR2(100) NOT NULL,
+    tipo_pasajero VARCHAR2(20), -- ADULTO, NIÑO
+    fecha_nacimiento DATE,
+    documento_identidad VARCHAR2(50),
+    CONSTRAINT fk_detalle_reserva FOREIGN KEY (reserva_id) REFERENCES reservas(reserva_id)
+);
+
+-- =============================================
+-- INSERCIÓN DE DATOS DE EJEMPLO
+-- =============================================
+
+-- Insertar categorías
+INSERT INTO categorias VALUES (1, 'Playa y Sol', 'Paquetes a destinos playeros tropicales', 'ACTIVO');
+INSERT INTO categorias VALUES (2, 'Aventura', 'Tours de aventura y ecoturismo', 'ACTIVO');
+INSERT INTO categorias VALUES (3, 'Cultural', 'Viajes culturales e históricos', 'ACTIVO');
+INSERT INTO categorias VALUES (4, 'Luna de Miel', 'Paquetes románticos para parejas', 'ACTIVO');
+INSERT INTO categorias VALUES (5, 'Familiar', 'Viajes diseñados para familias', 'ACTIVO');
+
+-- Insertar proveedores
+INSERT INTO proveedores VALUES (1, 'Hotel Riu Palace', 'HOTEL', 'Juan Pérez', '+506 2556-7890', 'reservas@riupalace.com', 'Costa Rica');
+INSERT INTO proveedores VALUES (2, 'Avianca', 'AEROLINEA', 'María Rodríguez', '+1 800-123-4567', 'grupos@avianca.com', 'Colombia');
+INSERT INTO proveedores VALUES (3, 'Adventure Tours CR', 'TOUR', 'Carlos Méndez', '+506 8888-9999', 'info@adventuretours.com', 'Costa Rica');
+INSERT INTO proveedores VALUES (4, 'Europcar', 'TRANSPORTE', 'Laura González', '+506 2222-3333', 'cr@europcar.com', 'Costa Rica');
+INSERT INTO proveedores VALUES (5, 'Seguros del Pacífico', 'SEGURO', 'Roberto Vargas', '+506 2456-7890', 'seguros@delpacifico.com', 'Costa Rica');
+
+-- Insertar empleados
+INSERT INTO empleados VALUES (1, 'Ana', 'Gutiérrez', 'AGENTE DE VIAJES', 'ana.gutierrez@viajesaurora.com', '+506 7111-2222', DATE '2023-01-15');
+INSERT INTO empleados VALUES (2, 'Luis', 'Hernández', 'GERENTE', 'luis.hernandez@viajesaurora.com', '+506 7222-3333', DATE '2022-03-10');
+INSERT INTO empleados VALUES (3, 'Marta', 'Chaves', 'ASESORA COMERCIAL', 'marta.chaves@viajesaurora.com', '+506 7333-4444', DATE '2023-06-20');
+
+-- Insertar clientes
+INSERT INTO clientes VALUES (1, 'Carlos', 'Martínez', 'carlos.martinez@email.com', '+506 6111-2222', DATE '1985-05-15', 'Costa Rica', DATE '2024-01-10');
+INSERT INTO clientes VALUES (2, 'María', 'Fernández', 'maria.fernandez@email.com', '+506 6222-3333', DATE '1990-08-22', 'Costa Rica', DATE '2024-01-12');
+INSERT INTO clientes VALUES (3, 'Jorge', 'Ramírez', 'jorge.ramirez@email.com', '+1 305-555-1234', DATE '1978-12-03', 'Estados Unidos', DATE '2024-01-15');
+INSERT INTO clientes VALUES (4, 'Laura', 'Silva', 'laura.silva@email.com', '+506 6444-5555', DATE '1995-03-18', 'Costa Rica', DATE '2024-01-18');
+
+-- Insertar destinos
+INSERT INTO destinos VALUES (1, 'Manuel Antonio', 'Costa Rica', 'Parque nacional con playas paradisíacas y biodiversidad única', 'Tropical', 'Diciembre a Abril', 'https://ejemplo.com/manuel-antonio.jpg');
+INSERT INTO destinos VALUES (2, 'Arenal', 'Costa Rica', 'Volcán activo con aguas termales y aventuras', 'Lluvioso', 'Todo el año', 'https://ejemplo.com/arenal.jpg');
+INSERT INTO destinos VALUES (3, 'Tamarindo', 'Costa Rica', 'Playa famosa para surf y vida nocturna', 'Seco', 'Noviembre a Abril', 'https://ejemplo.com/tamarindo.jpg');
+INSERT INTO destinos VALUES (4, 'Cartagena', 'Colombia', 'Ciudad amurallada con historia colonial', 'Cálido', 'Diciembre a Marzo', 'https://ejemplo.com/cartagena.jpg');
+INSERT INTO destinos VALUES (5, 'Machu Picchu', 'Perú', 'Ciudadela inca en las montañas', 'Templado', 'Abril a Octubre', 'https://ejemplo.com/machupicchu.jpg');
+
+-- Insertar servicios
+INSERT INTO servicios VALUES (1, 'Alojamiento en Hotel 5 Estrellas', 'ALOJAMIENTO', 'Habitación de lujo con todas las comodidades');
+INSERT INTO servicios VALUES (2, 'Vuelo Internacional', 'TRANSPORTE', 'Boleto aéreo ida y vuelta');
+INSERT INTO servicios VALUES (3, 'Tours Guiados', 'TOUR', 'Guías profesionales en español/inglés');
+INSERT INTO servicios VALUES (4, 'Transporte Terrestre', 'TRANSPORTE', 'Traslados aeropuerto-hotel y tours');
+INSERT INTO servicios VALUES (5, 'Seguro de Viaje', 'SEGURO', 'Cobertura médica y de equipaje');
+INSERT INTO servicios VALUES (6, 'Alimentación Completa', 'ALIMENTACION', 'Desayuno, almuerzo y cena incluidos');
+
+-- Insertar paquetes
+INSERT INTO paquetes VALUES (1, 'Paraíso en Manuel Antonio', 'Experiencia completa en el parque nacional y playas', 1250.00, 899.00, 5, 1, 1, 1, 'DISPONIBLE', DATE '2024-01-01');
+INSERT INTO paquetes VALUES (2, 'Aventura en el Volcán Arenal', 'Tour de aventura con aguas termales', 899.00, 650.00, 4, 2, 2, 1, 'DISPONIBLE', DATE '2024-01-01');
+INSERT INTO paquetes VALUES (3, 'Luna de Miel en Tamarindo', 'Paquete romántico en la playa', 1899.00, NULL, 7, 4, 3, 0, 'DISPONIBLE', DATE '2024-01-01');
+INSERT INTO paquetes VALUES (4, 'Cultural en Cartagena', 'Historia y cultura en la ciudad amurallada', 1100.00, 850.00, 6, 3, 4, 1, 'DISPONIBLE', DATE '2024-01-01');
+INSERT INTO paquetes VALUES (5, 'Machu Picchu Místico', 'Aventura cultural en los Andes', 2200.00, 1800.00, 8, 3, 5, 1, 'DISPONIBLE', DATE '2024-01-01');
+
+-- Insertar relación paquetes-servicios
+INSERT INTO paquetes_servicios VALUES (1, 1, 1, '4 noches en Hotel Riu Palace');
+INSERT INTO paquetes_servicios VALUES (1, 2, 2, 'Vuelo San José-Quepos ida y vuelta');
+INSERT INTO paquetes_servicios VALUES (1, 3, 3, 'Tour por el parque nacional');
+INSERT INTO paquetes_servicios VALUES (2, 1, 1, '3 noches en hotel con vista al volcán');
+INSERT INTO paquetes_servicios VALUES (2, 4, 4, 'Traslados y transporte a aguas termales');
+
+-- Insertar reservas
+INSERT INTO reservas VALUES (1, 1, 1, 1, DATE '2024-01-20', DATE '2024-03-15', 2, 1, 3399.00, 'CONFIRMADA', 'TARJETA_CREDITO');
+INSERT INTO reservas VALUES (2, 2, 2, 2, DATE '2024-01-22', DATE '2024-04-10', 2, 0, 1798.00, 'PENDIENTE', 'TRANSFERENCIA');
+INSERT INTO reservas VALUES (3, 3, 4, 1, DATE '2024-01-25', DATE '2024-05-20', 1, 0, 1100.00, 'CONFIRMADA', 'TARJETA_CREDITO');
+
+-- Insertar detalles de reservas
+INSERT INTO reservas_detalles VALUES (1, 1, 'Carlos Martínez', 'ADULTO', DATE '1985-05-15', '1-1234-5678');
+INSERT INTO reservas_detalles VALUES (2, 1, 'Elena Martínez', 'ADULTO', DATE '1986-07-20', '1-1234-5679');
+INSERT INTO reservas_detalles VALUES (3, 1, 'Sofía Martínez', 'NIÑO', DATE '2015-03-10', NULL);
+
+-- =============================================
+-- COMMIT Y CONFIRMACIÓN
+-- =============================================
+COMMIT;
+
+-- =============================================
+-- CONSULTAS DE VERIFICACIÓN
+-- =============================================
+
+-- Verificar conteo de registros
+SELECT 'Categorías: ' || COUNT(*) FROM categorias
+UNION ALL
+SELECT 'Proveedores: ' || COUNT(*) FROM proveedores
+UNION ALL
+SELECT 'Empleados: ' || COUNT(*) FROM empleados
+UNION ALL
+SELECT 'Clientes: ' || COUNT(*) FROM clientes
+UNION ALL
+SELECT 'Destinos: ' || COUNT(*) FROM destinos
+UNION ALL
+SELECT 'Paquetes: ' || COUNT(*) FROM paquetes
+UNION ALL
+SELECT 'Servicios: ' || COUNT(*) FROM servicios
+UNION ALL
+SELECT 'Reservas: ' || COUNT(*) FROM reservas;
+
+-- Consulta ejemplo: Paquetes destacados
+SELECT p.nombre, p.precio_adulto, d.nombre as destino, c.nombre as categoria
+FROM paquetes p
+JOIN destinos d ON p.destino_id = d.destino_id
+JOIN categorias c ON p.categoria_id = c.categoria_id
+WHERE p.destacado = 1;
+
+-- Consulta ejemplo: Reservas recientes
+SELECT r.reserva_id, c.nombre || ' ' || c.apellido as cliente, p.nombre as paquete, r.total
+FROM reservas r
+JOIN clientes c ON r.cliente_id = c.cliente_id
+JOIN paquetes p ON r.paquete_id = p.paquete_id
+ORDER BY r.fecha_reserva DESC;
+
+DBMS_OUTPUT.PUT_LINE('=== BASE DE DATOS VIAJES AURORA CREADA EXITOSAMENTE ===');
+DBMS_OUTPUT.PUT_LINE('Se han creado 10 tablas con datos de ejemplo');
+DBMS_OUTPUT.PUT_LINE('Total de registros insertados: ~40 registros de ejemplo');
